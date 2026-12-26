@@ -117,7 +117,7 @@ print(fm.genes_path, fm.variants_path, fm.credible_sets_path)
 Supply a TSV with `gene_id`, `pas_id` and `rank` in 5′ to 3′ transcript
 order. Use `pas_map_is_ordered=True` only if that ordering is already
 verified. Run `python examples/run_finemap.py` for a synthetic example.
-See the [guide and model derivation](FINEMAP.md) or [中文说明](FINEMAP.zh-CN.md)
+See the [guide and model derivation](FINEMAP.md)
 for command-line use, QC, posterior probabilities and credible sets.
 
 ## Input file formats
