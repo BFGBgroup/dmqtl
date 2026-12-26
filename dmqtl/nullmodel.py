@@ -202,6 +202,35 @@ def fit_null_python(y: np.ndarray, X: np.ndarray,
 
     res = minimize(neg_ll, theta0, method="L-BFGS-B", bounds=bounds,
                     options={"maxiter": 2000, "ftol": 1e-12, "gtol": 1e-10})
+    # At large concentration, forward differences of log-gamma terms can
+    # lose precision. Retry only failed line searches, on the same objective.
+    if not res.success and "ABNORMAL" in str(res.message).upper() and np.isfinite(res.fun):
+        from scipy.special import digamma
+        from .dmglm import _PI_FLOOR
+
+        def gradient(theta):
+            coef, f = _unpack(theta, p, km1)
+            pi = softmax_ref(X @ coef)
+            if np.any(pi <= _PI_FLOOR):
+                # The unclipped softmax derivative is invalid at the floor.
+                raise FloatingPointError("clipped probability")
+            alpha = f * pi
+            v = digamma(y + alpha) - digamma(alpha)
+            mean = (pi * v).sum(axis=1)
+            grad = -X.T @ (alpha * (v - mean[:, None]))[:, :-1]
+            grad[1:] += 2 * ridge * coef[1:]
+            logf = -f * (digamma(f) - digamma(f + y.sum(axis=1)) + mean).sum()
+            return _pack(grad, logf)
+
+        try:
+            retry = minimize(neg_ll, res.x, method="L-BFGS-B", bounds=bounds,
+                             jac=gradient, options={"maxiter": 2000, "maxls": 60,
+                                                    "ftol": 1e-12, "gtol": 1e-10})
+            if (retry.success and np.isfinite(retry.fun) and retry.fun <= res.fun
+                    and np.isfinite(retry.jac).all()):
+                res = retry
+        except FloatingPointError:
+            pass
     beta, phi = _unpack(res.x, p, km1)
     eta = X @ beta
     return NullFit(beta=beta, phi=phi, eta=eta, loglik=-res.fun,

@@ -101,6 +101,25 @@ dmqtl-run \
 Run `dmqtl-run --help` for the full option list (permutation settings,
 DRIMSeq batching/chunking, MAF threshold, cis-window size, etc.).
 
+## Fine mapping with dmQTL-FM
+
+After a scan, fine-map the selected genes using their full tested cis panels.
+This experimental feature models the joint distribution of PAS counts.
+It uses the original donor-level data and refits the null precision.
+
+```python
+from dmqtl import run_finemap
+
+fm = run_finemap(summary, pas_order_path="pas_order.tsv", n_workers=4)
+print(fm.genes_path, fm.variants_path, fm.credible_sets_path)
+```
+
+Supply a TSV with `gene_id`, `pas_id` and `rank` in 5′ to 3′ transcript
+order. Use `pas_map_is_ordered=True` only if that ordering is already
+verified. Run `python examples/run_finemap.py` for a synthetic example.
+See the [guide and model derivation](FINEMAP.md) or [中文说明](FINEMAP.zh-CN.md)
+for command-line use, QC, posterior probabilities and credible sets.
+
 ## Input file formats
 
 | File | Format |

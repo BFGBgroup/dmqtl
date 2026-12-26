@@ -20,10 +20,12 @@ See the `run_dmqtl` docstring near the end of this file or
 from __future__ import annotations
 
 import functools
+import hashlib
+import json
 import pickle
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -43,6 +45,45 @@ from .pipeline import GeneResult, NullFitFn, fit_null_models_batched, run_many_g
 from .pvalue import significant_snp_gene_pairs, storey_qvalue
 
 
+def _sample_digest(sample_ids):
+    return hashlib.sha256(json.dumps(list(sample_ids)).encode("utf-8")).digest()
+
+
+@dataclass
+class _FineMapInputs:
+    """References and scalar fits only. Never retain full genotype matrices."""
+    prefix: Path
+    matrices: tuple[Path, Path, Path, Path]
+    gene_pos: Path | None
+    selected: set[str]
+    fits: dict[str, tuple[float | None, bool | None]]
+    sample_digest: bytes = field(repr=False)
+    stamps: dict[Path, tuple[int, int]] = field(init=False, repr=False)
+
+    def __post_init__(self):
+        geno, *paths = self.matrices
+        if is_store(geno):
+            paths.extend(Path(f"{geno}.{suffix}") for suffix in ("meta.json", "rows.txt", "values.f8"))
+        else:
+            paths.append(geno)
+        if self.gene_pos is not None:
+            paths.append(self.gene_pos)
+        paths.extend(Path(f"{self.prefix}.{suffix}.txt") for suffix in ("egenes", "cis_qtl_pairs"))
+        # A prefix can be reused, even for the same genes. Check without
+        # rereading large matrices or storing individual identifiers.
+        self.stamps = {path: self._stamp(path) for path in paths if path.is_file()}
+
+    @staticmethod
+    def _stamp(path):
+        info = path.stat()
+        return info.st_size, info.st_mtime_ns
+
+    def verify(self):
+        for path, stamp in self.stamps.items():
+            if self._stamp(path) != stamp:
+                raise ValueError(f"File changed since run_dmqtl: {path}")
+
+
 @dataclass
 class RunSummary:
     n_genes_total: int
@@ -51,6 +92,10 @@ class RunSummary:
     n_egenes: int
     n_significant_pairs: int
     elapsed_seconds: float
+
+    def __post_init__(self):
+        # Preserve the public constructor, repr, equality and asdict output.
+        self._finemap: _FineMapInputs | None = None
 
 
 def build_gene_tasks(genotype_path, phenotype_path, pas_gene_map_path, covariates_path,
@@ -618,6 +663,16 @@ def run_dmqtl(genotype_path, phenotype_path, pas_gene_map_path, covariates_path,
         n_genes_skipped=len(info.skipped_genes) + (len(tasks) - len(gene_results)),
         n_egenes=len(egene_ids), n_significant_pairs=len(pairs),
         elapsed_seconds=elapsed,
+    )
+    summary._finemap = _FineMapInputs(
+        Path(output_prefix).absolute(),
+        tuple(Path(path).absolute() for path in (
+            genotype_path, phenotype_path, pas_gene_map_path, covariates_path
+        )),
+        Path(gene_pos_path).absolute() if gene_pos_path is not None else None,
+        set(egene_ids),
+        {r.gene_id: (r.precision, r.beta_warning) for r in gene_results},
+        _sample_digest(info.matched_sample_ids),
     )
     print(f"[dmqtl] Completed: {summary}", file=sys.stderr)
     return summary

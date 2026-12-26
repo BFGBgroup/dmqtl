@@ -95,6 +95,8 @@ class GeneResult:
     lead_variant_id: str | None = field(default=None)
     variant_ids: list[str] | None = field(default=None, repr=False)
     nominal_pvalues: np.ndarray | None = field(default=None, repr=False)
+    precision: float | None = field(default=None, repr=False)
+    beta_warning: bool | None = field(default=None, repr=False)
 
 
 NullFitFn = Callable[[np.ndarray, np.ndarray], NullFit]
@@ -445,7 +447,8 @@ def run_one_gene(gene_id: str, celltype: str, y: np.ndarray, X: np.ndarray,
                        n_perm_used=perm_res.n_perm_used, n_hits=perm_res.n_hits,
                        beta_p=p_beta, beta_a=a, beta_b=b,
                        lead_variant_id=variant_ids[lead_idx],
-                       variant_ids=variant_ids, nominal_pvalues=obs_p)
+                       variant_ids=variant_ids, nominal_pvalues=obs_p,
+                       precision=float(null_fit.phi), beta_warning=bool(msg))
 
 
 def run_many_genes(tasks: list[dict], null_fit_fn: NullFitFn | None = None,

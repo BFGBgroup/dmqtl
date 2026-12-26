@@ -1,5 +1,14 @@
 # Changes
 
+## 1.2.0
+
+- Add experimental dmQTL-FM via `run_finemap` and `dmqtl-finemap`.
+  Provide transcript-order ranks and retain the original donor matrices.
+- Add gene-level QC, variant PIPs and disjoint 95% credible sets.
+- Retry abnormal Python null-model line searches with analytic gradients.
+  This may recover genes previously skipped in Python-only scans.
+  The retry preserves the original objective, bounds and MAC threshold.
+
 ## 1.1.0 (based on v1.0.0 = 57701af)
 
 Three goals: lower memory, shorter run time, more genes with a usable null fit.
