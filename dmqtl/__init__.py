@@ -25,10 +25,8 @@ Quick start:
     ... )
     >>> fm = run_finemap(summary, pas_order_path="pas_order.tsv")
 
-Known issues and usage limitations, including manual verification of the
-DRIMSeq reference-category convention and data-dependent behavior of
-cross-gene shrinkage, are documented in the repository root at
-`docs/DEVELOPMENT_NOTES.md`.
+See "Statistical considerations and limitations" in README.md for
+permutation warnings, precision estimation and fine-mapping uncertainty.
 """
 from .eqtl import MatchedInfo, RunSummary, build_gene_tasks, run_dmqtl
 from .finemap import FineMapSummary, run_finemap

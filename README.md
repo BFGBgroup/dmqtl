@@ -54,9 +54,8 @@ without it, `dmqtl` falls back to an independent per-gene MLE that does
 not borrow statistical strength across genes. See
 [`INSTALL_R.md`](INSTALL_R.md) for conda/apt/Docker install instructions.
 
-**Before running on real data**, run the R-bridge verification suite on
-your own machine (this cannot be verified in CI — see
-[`docs/DEVELOPMENT_NOTES.md`](docs/DEVELOPMENT_NOTES.md) for why):
+**Before running on real data**, verify the R bridge with the R and
+DRIMSeq versions you plan to use. See [R setup](INSTALL_R.md).
 
 ```bash
 python3 tests/test_r_bridge_smoke.py
@@ -186,26 +185,54 @@ to get wrong:
    reproduce it.
 5. `--min-mac N` (default 0 = off) tests a SNP for a gene only if its minor
    allele is carried at least N times among the individuals with reads for
-   that gene. Rare SNPs carried by one or two individuals with reads make the
-   Beta approximation unreliable (the run warns about such genes); the full
-   Ast run used N = 10.
+   that gene. The Ast benchmark used N = 10. See
+   [statistical considerations](#statistical-considerations-and-limitations)
+   before choosing a threshold.
 
 Before committing to a full-cohort run, benchmark on a small gene
 subset with the real per-gene SNP count and sample size to get an
-accurate per-gene throughput estimate — see
-[`docs/DEVELOPMENT_NOTES.md`](docs/DEVELOPMENT_NOTES.md) for the full
-reasoning and the numbers this was validated against.
+representative throughput estimate. See the [benchmark notes](CHANGES.md).
 
-## Known limitations
+## Statistical considerations and limitations
 
-See [`docs/DEVELOPMENT_NOTES.md`](docs/DEVELOPMENT_NOTES.md) for a
-concise list, and [`CHANGES.md`](CHANGES.md) for the full development/
-debugging log (kept intentionally detailed for reproducibility and
-because several of the issues found — DRIMSeq's silent grid-boundary
-saturation, its `prec_moderation`/`prec_prior_df` defaults, BLAS thread
-oversubscription with multiprocessing — are generically useful to
-anyone else calling DRIMSeq from a batched Python pipeline, not just
-specific to this codebase).
+### Interpreting permutation warnings
+
+dmQTL warns when more than 1% of a gene's permutation minimum P values
+are at or below `1e-12`. A few informative carriers among donors with
+reads can drive extreme scores. The fitted Beta distribution can then
+underestimate the gene-level P value.
+
+**A warning does not exclude the gene.** A successful Beta fit still
+contributes to the q-value calculation and the thresholds used to call
+significant SNP–gene pairs. If no valid Beta fit is available, the
+software uses the empirical P value for the gene. Without fitted shape
+parameters, it cannot derive a pair threshold for that gene.
+
+1. Retain the run log. For flagged genes, compare the reported Beta P
+   value with the empirical estimate `(n_hits + 1) / (n_perm_used + 1)`.
+   Its minimum attainable value depends on the permutation count.
+2. Inspect carrier counts among donors with reads for the gene.
+   A prespecified `--min-mac` filter can reduce sparse-carrier artifacts.
+   It changes the tested panel and may leave some warnings unresolved.
+3. Report how many discoveries carry warnings. For sensitivity analyses,
+   recompute q-values across the full tested gene set. If the calibration
+   changes, reassess pair thresholds before reporting revised pairs.
+
+### Precision estimation and gene inclusion
+
+The batched DRIMSeq bridge flags upper-grid-boundary estimates and
+precision outliers as nonconverged. The scan skips those fits. Check the
+logs and report the number of tested and skipped genes by cell type.
+Cross-gene moderation and outlier detection depend on which genes share
+a batch. Record the gene order, chunk size, DRIMSeq version and settings
+when reproducing a scan. The Python fallback fits each gene independently.
+
+### Fine-mapping uncertainty
+
+dmQTL-FM can miss a second signal even when the reported credible set
+contains a true variant. A stable fit can return no set. Review the
+gene-level QC status alongside PIPs and set membership. See the
+[fine-mapping guide](FINEMAP.md) for validation results and scope.
 
 ## Repository layout
 
@@ -221,7 +248,7 @@ dmqtl/                  package source
   pvalue.py                adaptive permutation, Beta approximation, Storey q-value
   pipeline.py              per-gene orchestration, batched null-fit + parallel scan
   cli.py                   `dmqtl-run` command-line entry point
-tests/                   unit tests (see docs/DEVELOPMENT_NOTES.md for what needs R)
+tests/                   unit tests and R bridge smoke tests
 examples/                synthetic dataset + example scripts
 docs/                    known issues / usage limits summary
 ```
