@@ -48,11 +48,30 @@ before interpreting flagged associations.
 
 ## Installation
 
+Both options require Python 3.9 or later and Git. Run the commands in
+your preferred Python environment. pip installs NumPy and SciPy automatically.
+
+### Install from GitHub (recommended)
+
 ```bash
-pip install -e .
+python -m pip install git+https://github.com/BFGBgroup/dmqtl.git
 ```
 
-Requires Python ≥3.9, `numpy`, and `scipy` (installed automatically).
+### Editable installation for developers
+
+Use this option if you plan to modify the Python source.
+
+```bash
+git clone https://github.com/BFGBgroup/dmqtl.git
+cd dmqtl
+python -m pip install -e .
+```
+
+To verify either installation, run the following outside the source directory.
+
+```bash
+python -c "import dmqtl; print(dmqtl.__version__)"
+```
 
 ### DRIMSeq (recommended for production use)
 
