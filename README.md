@@ -24,6 +24,9 @@ individuals:
    pure Python MLE fallback (`use_drimseq="no"`) is also included for
    environments without R, at the cost of gene-by-gene independent
    precision estimates.
+
+   Record batch membership and review skipped fits when comparing runs.
+   See [precision estimation and gene inclusion](METHODS.md#precision-estimation-and-gene-inclusion).
 2. **Score test scan**: for every cis-SNP of that gene, compute a
    Dirichlet-Multinomial score-test statistic (with a Schur-complement
    adjustment for the null-model nuisance parameters), fully vectorized
@@ -37,6 +40,11 @@ individuals:
 
 Outputs (`<prefix>.egenes.txt`, `<prefix>.cis_qtl_pairs.txt`,
 `<prefix>.significant_pairs.txt`) follow the GTEx/tensorQTL convention.
+
+Keep the run log with these files. Genes flagged by a permutation warning
+can still contribute to q-values and significant pairs. Review the
+[permutation diagnostics](METHODS.md#interpreting-permutation-warnings)
+before interpreting flagged associations.
 
 ## Installation
 
@@ -105,6 +113,9 @@ DRIMSeq batching/chunking, MAF threshold, cis-window size, etc.).
 After a scan, fine-map the selected genes using their full tested cis panels.
 This experimental feature models the joint distribution of PAS counts.
 It uses the original donor-level data and refits the null precision.
+Interpret posterior inclusion probabilities and credible sets in light
+of linkage disequilibrium and statistical power. A second signal may go
+undetected even when the first is well resolved.
 
 ```python
 from dmqtl import run_finemap
@@ -185,54 +196,13 @@ to get wrong:
    reproduce it.
 5. `--min-mac N` (default 0 = off) tests a SNP for a gene only if its minor
    allele is carried at least N times among the individuals with reads for
-   that gene. The Ast benchmark used N = 10. See
-   [statistical considerations](#statistical-considerations-and-limitations)
-   before choosing a threshold.
+   that gene. Choose the threshold before testing to limit the influence
+   of sparse carriers. The Ast benchmark used N = 10. See the
+   [QC guide](METHODS.md#interpreting-permutation-warnings).
 
 Before committing to a full-cohort run, benchmark on a small gene
-subset with the real per-gene SNP count and sample size to get an
+subset with the real per-gene SNP count and sample size to get a
 representative throughput estimate. See the [benchmark notes](CHANGES.md).
-
-## Statistical considerations and limitations
-
-### Interpreting permutation warnings
-
-dmQTL warns when more than 1% of a gene's permutation minimum P values
-are at or below `1e-12`. A few informative carriers among donors with
-reads can drive extreme scores. The fitted Beta distribution can then
-underestimate the gene-level P value.
-
-**A warning does not exclude the gene.** A successful Beta fit still
-contributes to the q-value calculation and the thresholds used to call
-significant SNP–gene pairs. If no valid Beta fit is available, the
-software uses the empirical P value for the gene. Without fitted shape
-parameters, it cannot derive a pair threshold for that gene.
-
-1. Retain the run log. For flagged genes, compare the reported Beta P
-   value with the empirical estimate `(n_hits + 1) / (n_perm_used + 1)`.
-   Its minimum attainable value depends on the permutation count.
-2. Inspect carrier counts among donors with reads for the gene.
-   A prespecified `--min-mac` filter can reduce sparse-carrier artifacts.
-   It changes the tested panel and may leave some warnings unresolved.
-3. Report how many discoveries carry warnings. For sensitivity analyses,
-   recompute q-values across the full tested gene set. If the calibration
-   changes, reassess pair thresholds before reporting revised pairs.
-
-### Precision estimation and gene inclusion
-
-The batched DRIMSeq bridge flags upper-grid-boundary estimates and
-precision outliers as nonconverged. The scan skips those fits. Check the
-logs and report the number of tested and skipped genes by cell type.
-Cross-gene moderation and outlier detection depend on which genes share
-a batch. Record the gene order, chunk size, DRIMSeq version and settings
-when reproducing a scan. The Python fallback fits each gene independently.
-
-### Fine-mapping uncertainty
-
-dmQTL-FM can miss a second signal even when the reported credible set
-contains a true variant. A stable fit can return no set. Review the
-gene-level QC status alongside PIPs and set membership. See the
-[fine-mapping guide](FINEMAP.md) for validation results and scope.
 
 ## Repository layout
 

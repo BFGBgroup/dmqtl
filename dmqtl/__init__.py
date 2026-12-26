@@ -25,7 +25,7 @@ Quick start:
     ... )
     >>> fm = run_finemap(summary, pas_order_path="pas_order.tsv")
 
-See "Statistical considerations and limitations" in README.md for
+See METHODS.md in the repository for
 permutation warnings, precision estimation and fine-mapping uncertainty.
 """
 from .eqtl import MatchedInfo, RunSummary, build_gene_tasks, run_dmqtl
